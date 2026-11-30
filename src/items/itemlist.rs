@@ -440,6 +440,12 @@ impl FrameworkItem for ItemList {
                     self.items.insert(0, Item::Page(false));
                 }
             }
+            Page::Recommendations(id) => {
+                self.items = SearchProviderWrapper::recommendations(id)?
+                    .into_iter()
+                    .map(|item| Item::from_common_video(item, image_index))
+                    .collect();
+            }
             _ => unreachable!("item `ItemList` cannot be used in `{page:?}`"),
         }
 

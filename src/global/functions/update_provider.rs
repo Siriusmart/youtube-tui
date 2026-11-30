@@ -37,6 +37,15 @@ pub fn update_provider(data: &mut FrameworkData) {
                 }
             },
         )],
+        Page::Recommendations(id) => vec![(
+            String::from("url"),
+            match status.provider {
+                Provider::YouTube => format!("https://youtube.com/watch?v={id}"),
+                Provider::Invidious => {
+                    format!("{}/watch?v={id}", mainconfig.invidious_instance)
+                }
+            },
+        )],
         Page::MainMenu(MainMenuPage::Popular) => vec![(
             String::from("url"),
             match status.provider {

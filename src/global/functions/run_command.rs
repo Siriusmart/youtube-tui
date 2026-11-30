@@ -37,7 +37,7 @@ pub fn text_command(command: &str) -> Option<String> {
                     }
                     None // Let it proceed to TUI
                 }
-                "channel" | "video" | "playlist" => {
+                "channel" | "video" | "playlist" | "recommendations" => {
                     if command_parts.len() != 3 {
                         return Some(format!("Usage: `loadpage {} {{id/url}}`", page));
                     }
@@ -69,7 +69,7 @@ pub fn text_command(command: &str) -> Option<String> {
                                     return Some(format!("Usage: `{}`", command_parts[0]));
                                 }
                             }
-                            "channel" | "video" | "playlist" => {
+                            "channel" | "video" | "playlist" | "recommendations" => {
                                 if command_parts.len() != 2 {
                                     return Some(format!(
                                         "Usage: `{} {{id/url}}`",
@@ -223,6 +223,23 @@ pub fn run_single_command(
 
                     match from_video_url(command[2]) {
                         Ok(id) => Some(Page::SingleItem(SingleItemPage::Video(id))),
+                        Err(e) => {
+                            *framework.data.global.get_mut::<Message>().unwrap() =
+                                Message::Error(e);
+                            return;
+                        }
+                    }
+                }
+                "recommendations" => {
+                    if command.len() != 3 {
+                        *framework.data.global.get_mut::<Message>().unwrap() = Message::Message(
+                            String::from("Usage: `loadpage recommendations {id/url}`"),
+                        );
+                        return;
+                    }
+
+                    match from_video_url(command[2]) {
+                        Ok(id) => Some(Page::Recommendations(id)),
                         Err(e) => {
                             *framework.data.global.get_mut::<Message>().unwrap() =
                                 Message::Error(e);
@@ -733,6 +750,7 @@ fn help_msg(cmdefines: &CommandsRemapConfig) -> String {
     \x1b[33mloadpage feed\x1b[0m                   Loads the library (feed) page
     \x1b[33mloadpage search [query]\x1b[0m         Loads the search page with the given query
     \x1b[33mloadpage video [identifier]\x1b[0m     Loads the video item page
+    \x1b[33mloadpage recommendations [identifier]\x1b[0m  Loads recommended videos
     \x1b[33mloadpage playlist [identifier]\x1b[0m  Loads the playlist item page
     \x1b[33mloadpage channel [identifier]\x1b[0m   Loads the channel item page
 

@@ -37,6 +37,7 @@ impl CommandBindings {
 
         let command = match page {
             Page::Search(_) => get_command(key, &self.search),
+            Page::Recommendations(_) => get_command(key, &self.search),
             Page::MainMenu(MainMenuPage::Trending) => get_command(key, &self.trending),
             Page::MainMenu(MainMenuPage::Popular) => get_command(key, &self.popular),
             Page::MainMenu(MainMenuPage::History) => get_command(key, &self.watchhistory),

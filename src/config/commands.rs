@@ -126,6 +126,10 @@ fn video_default() -> Vec<HashMap<String, String>> {
             format!("mpv stop ;; resume ;; mpv sprop loop-file inf ;; mpv loadfile {q}${{embed-url}}{q} ;; echo mpv Player started"),
         )]),
         HashMap::from([(
+            String::from("Recommended videos"),
+            String::from("loadpage recommendations ${id}"),
+        )]),
+        HashMap::from([(
             String::from("View channel"),
             String::from("channel ${channel-id}"),
         )]),

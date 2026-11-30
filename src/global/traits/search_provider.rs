@@ -63,6 +63,13 @@ pub trait SearchProviderTrait: DynClone + Send {
         unimplemented!("search not implemented")
     }
 
+    fn supports_recommendations(&self) -> bool {
+        false
+    }
+    fn recommendations(&self, id: &str) -> Result<Vec<CommonVideo>, Box<dyn Error>> {
+        unimplemented!("recommendations not implemented")
+    }
+
     fn supports_video(&self) -> bool {
         false
     }
@@ -183,6 +190,14 @@ impl SearchProviderWrapper {
             return Err(UnsupportedError("search").into());
         }
         provider.search(filters)
+    }
+
+    pub fn recommendations(id: &str) -> Result<Vec<CommonVideo>, Box<dyn Error>> {
+        let provider = Self::get();
+        if !provider.supports_recommendations() {
+            return Err(UnsupportedError("recommendations").into());
+        }
+        provider.recommendations(id)
     }
 
     pub fn video(id: &str) -> Result<Video, Box<dyn Error>> {
