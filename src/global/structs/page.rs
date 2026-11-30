@@ -12,6 +12,7 @@ pub enum Page {
     // Option<new channel selected index>
     Feed,
     Search(Search),
+    Recommendations(String),
     SingleItem(SingleItemPage),
     ChannelDisplay(ChannelDisplayPage),
 }
@@ -24,6 +25,7 @@ impl Debug for Page {
                 Self::MainMenu(_) => "MainMenu",
                 Self::Feed => "Feed",
                 Self::Search(_) => "Search",
+                Self::Recommendations(_) => "Recommendations",
                 Self::SingleItem(_) => "SingleItem",
                 Self::ChannelDisplay(_) => "ChannelDisplay",
             }
@@ -89,6 +91,7 @@ impl Page {
             Self::MainMenu(_) => pages_config.main_menu.clone(),
             Self::Feed => pages_config.feed.clone(),
             Self::Search(_) => pages_config.search.clone(),
+            Self::Recommendations(_) => pages_config.search.clone(),
             Self::SingleItem(_) => pages_config.singleitem.clone(),
             Self::ChannelDisplay(_) => pages_config.channeldisplay.clone(),
         }
@@ -101,6 +104,7 @@ impl Page {
             Self::MainMenu(_) => pages_config.main_menu.message.clone(),
             Self::Feed => pages_config.feed.message.clone(),
             Self::Search(_) => pages_config.search.message.clone(),
+            Self::Recommendations(_) => pages_config.search.message.clone(),
             Self::SingleItem(_) => pages_config.singleitem.message.clone(),
             Self::ChannelDisplay(_) => pages_config.channeldisplay.message.clone(),
         }

@@ -129,6 +129,24 @@ fn channel_item_convert(channel: ChannelItem) -> CommonChannel {
 }
 
 impl SearchProviderTrait for RustyPipeWrapper {
+    fn supports_recommendations(&self) -> bool {
+        true
+    }
+
+    fn recommendations(&self, id: &str) -> Result<Vec<CommonVideo>, Box<dyn std::error::Error>> {
+        let details = RUNTIME
+            .get()
+            .unwrap()
+            .block_on(self.0.query().video_details(id))?;
+
+        Ok(details
+            .recommended
+            .items
+            .into_iter()
+            .map(video_item_convert)
+            .collect())
+    }
+
     fn supports_video(&self) -> bool {
         true
     }
