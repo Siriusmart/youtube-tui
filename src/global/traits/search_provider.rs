@@ -1,8 +1,7 @@
 use std::{
-    collections::HashMap,
     error::Error,
     fmt::{Debug, Display},
-    sync::OnceLock,
+    sync::Mutex,
 };
 
 use crate::global::common::{
@@ -14,10 +13,7 @@ use crate::global::common::{
 };
 use dyn_clone::DynClone;
 
-use crate::{
-    config::{Search, SearchProvider},
-    MAIN_CONFIG,
-};
+use crate::config::{MainConfig, Search, SearchProvider};
 
 #[allow(unused_variables)]
 pub trait SearchProviderTrait: DynClone + Send {
@@ -89,20 +85,22 @@ pub trait SearchProviderTrait: DynClone + Send {
 
 dyn_clone::clone_trait_object!(SearchProviderTrait);
 
-#[derive(Default, Clone)]
-pub struct SearchProviderWrapper(HashMap<SearchProvider, Box<dyn SearchProviderTrait>>);
+#[derive(Clone)]
+pub struct SearchProviderWrapper {
+    kind: SearchProvider,
+    client: Box<dyn SearchProviderTrait>,
+}
 
-struct UnsupportedError(pub &'static str);
+struct UnsupportedError(&'static str, SearchProvider);
 
 impl Display for UnsupportedError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_fmt(format_args!(
+        write!(
+            f,
             "Operation `{}` is not supported by {}",
             self.0,
-            unsafe { MAIN_CONFIG.get().unwrap() }
-                .search_provider
-                .as_str()
-        ))
+            self.1.as_str()
+        )
     }
 }
 
@@ -114,90 +112,136 @@ impl Debug for UnsupportedError {
 
 impl Error for UnsupportedError {}
 
-static mut SEARCH_PROVIDER: OnceLock<SearchProviderWrapper> = OnceLock::new();
+static SEARCH_PROVIDER: Mutex<Option<SearchProviderWrapper>> = Mutex::new(None);
 
 impl SearchProviderWrapper {
-    pub fn init() {
-        unsafe {
-            if SEARCH_PROVIDER.get().is_some() {
-                *SEARCH_PROVIDER.get_mut().unwrap() = Self::default()
-            } else {
-                let _ = SEARCH_PROVIDER.set(Self::default());
-            }
-        }
+    pub fn init(config: &MainConfig) {
+        let kind = config.search_provider;
+        let client = kind.create(&config.invidious_instance);
+        *SEARCH_PROVIDER
+            .lock()
+            .expect("search provider lock poisoned") = Some(Self { kind, client });
     }
 
-    #[allow(clippy::borrowed_box)]
-    fn get() -> &'static Box<dyn SearchProviderTrait> {
-        let provider = &unsafe { MAIN_CONFIG.get() }.unwrap().search_provider;
-        unsafe { SEARCH_PROVIDER.get_mut() }
-            .unwrap()
-            .0
-            .entry(*provider)
-            .or_insert(provider.create())
+    fn current() -> Self {
+        SEARCH_PROVIDER
+            .lock()
+            .expect("search provider lock poisoned")
+            .as_ref()
+            .expect("search provider must be initialized before use")
+            .clone()
     }
 
     pub fn channel(id: &str) -> Result<Channel, Box<dyn Error>> {
-        let provider = Self::get();
-        if !provider.supports_channel() {
-            return Err(UnsupportedError("channel").into());
+        let Self { kind, client } = Self::current();
+        if !client.supports_channel() {
+            return Err(UnsupportedError("channel", kind).into());
         }
-        provider.channel(id)
+        client.channel(id)
     }
 
     pub fn channel_videos(id: &str) -> Result<Vec<CommonVideo>, Box<dyn Error>> {
-        let provider = Self::get();
-        if !provider.supports_channel_videos() {
-            return Err(UnsupportedError("channel_videos").into());
+        let Self { kind, client } = Self::current();
+        if !client.supports_channel_videos() {
+            return Err(UnsupportedError("channel_videos", kind).into());
         }
-        provider.channel_videos(id)
+        client.channel_videos(id)
     }
 
     pub fn channel_playlists(id: &str) -> Result<Vec<CommonPlaylist>, Box<dyn Error>> {
-        let provider = Self::get();
-        if !provider.supports_channel_playlists() {
-            return Err(UnsupportedError("channel_playlists").into());
+        let Self { kind, client } = Self::current();
+        if !client.supports_channel_playlists() {
+            return Err(UnsupportedError("channel_playlists", kind).into());
         }
-        provider.channel_playlists(id)
+        client.channel_playlists(id)
     }
 
     pub fn trending() -> Result<Vec<CommonVideo>, Box<dyn Error>> {
-        let provider = Self::get();
-        if !provider.supports_trending() {
-            return Err(UnsupportedError("trending").into());
+        let Self { kind, client } = Self::current();
+        if !client.supports_trending() {
+            return Err(UnsupportedError("trending", kind).into());
         }
-        provider.trending()
+        client.trending()
     }
 
     pub fn popular() -> Result<Vec<PopularItem>, Box<dyn Error>> {
-        let provider = Self::get();
-        if !provider.supports_popular() {
-            return Err(UnsupportedError("popular").into());
+        let Self { kind, client } = Self::current();
+        if !client.supports_popular() {
+            return Err(UnsupportedError("popular", kind).into());
         }
-        provider.popular()
+        client.popular()
     }
 
     pub fn search(filters: &Search) -> Result<Vec<SearchItem>, Box<dyn Error>> {
-        let provider = Self::get();
-        if !provider.supports_search() {
-            return Err(UnsupportedError("search").into());
+        let Self { kind, client } = Self::current();
+        if !client.supports_search() {
+            return Err(UnsupportedError("search", kind).into());
         }
-        provider.search(filters)
+        client.search(filters)
     }
 
     pub fn video(id: &str) -> Result<Video, Box<dyn Error>> {
-        let provider = Self::get();
-        if !provider.supports_video() {
-            return Err(UnsupportedError("video").into());
+        let Self { kind, client } = Self::current();
+        if !client.supports_video() {
+            return Err(UnsupportedError("video", kind).into());
         }
-        provider.video(id)
+        client.video(id)
     }
 
     pub fn playlist(id: &str) -> Result<Playlist, Box<dyn Error>> {
-        let provider = Self::get();
-        if !provider.supports_playlist() {
-            return Err(UnsupportedError("playlist").into());
+        let Self { kind, client } = Self::current();
+        if !client.supports_playlist() {
+            return Err(UnsupportedError("playlist", kind).into());
         }
-        provider.playlist(id)
+        client.playlist(id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        sync::{mpsc, Arc, Barrier},
+        thread,
+        time::Duration,
+    };
+
+    #[derive(Clone)]
+    struct ConcurrentProvider(Arc<Barrier>);
+
+    impl SearchProviderTrait for ConcurrentProvider {
+        fn supports_channel_videos(&self) -> bool {
+            true
+        }
+
+        fn channel_videos(&self, _id: &str) -> Result<Vec<CommonVideo>, Box<dyn Error>> {
+            self.0.wait();
+            Ok(Vec::new())
+        }
+    }
+
+    #[test]
+    fn channel_workers_can_use_the_provider_concurrently() {
+        const WORKERS: usize = 12;
+        *SEARCH_PROVIDER.lock().unwrap() = Some(SearchProviderWrapper {
+            kind: MainConfig::default().search_provider,
+            client: Box::new(ConcurrentProvider(Arc::new(Barrier::new(WORKERS)))),
+        });
+
+        let (tx, rx) = mpsc::channel();
+        for _ in 0..WORKERS {
+            let tx = tx.clone();
+            thread::spawn(move || {
+                let result = SearchProviderWrapper::channel_videos("test-channel");
+                tx.send(result.is_ok()).unwrap();
+            });
+        }
+        drop(tx);
+
+        for _ in 0..WORKERS {
+            assert!(rx
+                .recv_timeout(Duration::from_secs(2))
+                .expect("channel workers must reach the provider concurrently"));
+        }
     }
 }

@@ -13,7 +13,6 @@ use std::{
 use tokio::runtime::{Builder, Runtime};
 use tui_additions::framework::{Framework, FrameworkClean};
 
-pub static mut MAIN_CONFIG: OnceLock<MainConfig> = OnceLock::new();
 pub static RUNTIME: OnceLock<Runtime> = OnceLock::new();
 pub static CACHED_BEFORE: OnceLock<HashSet<String>> = OnceLock::new();
 
@@ -140,17 +139,7 @@ pub fn load_configs(framework: &mut FrameworkClean) -> Result<(), Box<dyn Error>
     // inserting data
     let main_config = *MainConfig::load(WriteConfig::Try)?;
 
-    SearchProviderWrapper::init();
-
-    unsafe {
-        if MAIN_CONFIG.get().is_some() {
-            *MAIN_CONFIG.get_mut().unwrap() = main_config.clone()
-        } else {
-            let _ = MAIN_CONFIG.set(main_config.clone());
-        }
-    }
-
-    SearchProviderWrapper::init();
+    SearchProviderWrapper::init(&main_config);
 
     framework
         .data
