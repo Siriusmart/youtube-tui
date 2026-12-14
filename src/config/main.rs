@@ -172,14 +172,11 @@ pub enum SearchProvider {
 }
 
 impl SearchProvider {
-    pub fn create(&self) -> Box<dyn SearchProviderTrait> {
+    pub fn create(&self, _invidious_instance: &str) -> Box<dyn SearchProviderTrait> {
         match self {
             #[cfg(feature = "invidious")]
             Self::Invidious => Box::new(crate::global::structs::InvidiousClient::new(
-                unsafe { crate::MAIN_CONFIG.get() }
-                    .unwrap()
-                    .invidious_instance
-                    .clone(),
+                _invidious_instance.to_owned(),
             )),
             #[cfg(feature = "rustypipe")]
             Self::RustyPipe => Box::new(crate::global::structs::RustyPipeWrapper::default()),
